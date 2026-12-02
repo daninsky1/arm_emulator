@@ -1,6 +1,15 @@
 .idea
 tools/
-firmware/
+firmware/*
+!firmware/ROM_MAP.md
+!firmware/SOC_MAP.md
+!firmware/analyze_roms.py
+!firmware/ghidra_scripts/
+firmware/ghidra_scripts/*
+!firmware/ghidra_scripts/ExportRomMap.java
+!firmware/ghidra_scripts/ExportStringRefs.java
+!firmware/ghidra_scripts/ExportExternalRefs.java
+!firmware/ghidra_scripts/SeedBoot.java
 documents/ARM7TDMI/*
 documents/NOKIA 3510 SERVICE MANUAL.pdf
 documents/NOKIA_3510_SOURCES.md
