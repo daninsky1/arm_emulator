@@ -1,58 +1,11 @@
 //
-// Created by daniel on 10/1/26.
+// Created by daniel on 11/30/26.
 //
 
 #pragma once
 
-#include <array>
-#include <cstdint>
-#include <string>
-#include <variant>
-#include <vector>
+#include <stdint.h>
 
-void CRASH_THIS_FUCKER(std::string message);
-
-const std::string UNPREDICTABLE_MSG = "UNPREDICTABLE. OH MY GOOOOOOOOOOOD!\n";
-
-enum class Endianness { LITTLE, BIG };
-
-namespace AddressSpace {
-    constexpr uint32_t MIN = 0x00000000;
-    constexpr uint32_t MAX = 0xFFFFFFFF;
-    constexpr uint32_t W_ALIGN_MASK = 0b11;
-    constexpr uint32_t HW_ALIGN_MASK = 0b1;
-
-}
-
-/*
- * Highest 1    Reset
- *         2    Data Abort (including data TLB miss)
- *         3    FIQ
- *         4    IRQ
- *         5    Imprecise Abort (external abort) - ARMv6
- *         6    Prefetch Abort (including prefetch TLB miss)
- * Lowest  7    Undefined instruction and SWI
- */
-enum class Exception {
-    RESET,
-    UNDEFINED_INSTRUCTION,
-    SOFTWARE_INTERRUPT,
-    PREFETCH_ABORT,
-    DATA_ABORT,
-    IRQ,
-    FIQ
-};
-
-namespace ExceptionVecAddr {
-    // Only normal address vector is supported by ARM7TDMI, DDI0210C 2.8.9
-    constexpr uint32_t RESET                 = 0x00000000;
-    constexpr uint32_t UNDEFINED_INSTRUCTION = 0x00000004;
-    constexpr uint32_t SOFTWARE_INTERRUPT    = 0x00000008;
-    constexpr uint32_t PREFETCH_ABORT        = 0x0000000C;
-    constexpr uint32_t DATA_ABORT            = 0x00000010;
-    constexpr uint32_t IRQ                   = 0x00000018;
-    constexpr uint32_t FIQ                   = 0x00000001;
-}
 
 /*
  * Instruction Type
@@ -432,32 +385,6 @@ namespace DP {
         constexpr uint8_t ASR = 0b10;   // Arithmetic Shift Right
         constexpr uint8_t RTR = 0b11;   // Rotate Right
     }
-
-    struct Data {
-        Opcode opcode;
-        bool i;         // Is immediate
-        bool s;         // Updates CPSR when set
-        uint8_t rn;
-        uint8_t rd;
-        uint16_t shifterOperand;
-
-        uint8_t rotateImm() const;
-        uint8_t immed8() const;
-
-        uint8_t rm() const;
-
-        bool isShftByReg() const;
-
-        uint8_t rs() const;
-        uint8_t shiftImm() const;
-        uint8_t shift() const;
-        bool isByRegOffIdx() const;
-    };
-
-    struct ShftOperand {
-        uint32_t operand{};
-        bool shftCarryOut{};
-    };
 }
 
 // Branch
@@ -465,11 +392,6 @@ namespace B {
     constexpr uint32_t L_FLAG = 0b1 << 24;
     constexpr uint32_t OFFSET_MASK     = 0xFFFFFF;
     constexpr uint32_t OFFSET_MSB_MASK = 0x800000;
-
-    struct Data {
-        bool l;         // L bit 24
-        uint32_t signedImmed24;
-    };
 }
 
 namespace LS {
@@ -496,45 +418,6 @@ namespace LS {
     constexpr uint32_t REG_OFF_IDX_MASK = SHIFT_IMM_MASK | SHIFT_MASK | BIT4_MASK;
 
     constexpr uint32_t RM_MASK     = 0b1111;
-
-    /*
-     * p = 0 post-indexed addressing.
-     *   = 1 the use of offset addressing o rpre-indexed addressing (the w bit determines which)
-     * u = 0 offset is added to base register
-     *   = 1 offset is subtracted from base register
-     * b = 0 word access
-     *   = 1 unsigned byte access
-     * w = 0 p = 0 LDR, LDRB, STR, STRB and normal memory access
-     *       p = 1 LDRBT, LDRT, STRBT, STRT and User mode memory access
-     *   = 1 p = 0 base register is not updated (offset addressing)
-     *       p = 1 base register is updated (pre-indexed addressing)
-     * l = 0 store
-     *   = 1 load
-     */
-    struct Data {
-        bool i{};         // Is by register
-        bool p{};
-        bool u{};
-        bool b{};
-        bool w{};
-        bool l{};
-        uint8_t rn{};
-        uint8_t rd{};
-        uint16_t addrMode{};
-
-        uint8_t rm() const;
-
-        bool isByRegOffIdx() const;
-
-        uint8_t shiftImm() const;
-        uint8_t shift() const;
-        bool isScaledReg() const;
-    };
-
-    struct AddrMode {
-        uint32_t address{};
-        // bool shftCarryOut{};
-    };
 } // namespace LS
 
 // Miscellaneous Loads and Stores
@@ -555,36 +438,6 @@ namespace MLS {
     constexpr uint32_t ADDR_MODE1_MASK  = 0xF;
     constexpr uint32_t ADDR_MODE2_SHIFT = 8;
     constexpr uint32_t ADDR_MODE2_MASK  = 0xF << ADDR_MODE2_SHIFT;
-
-    /*
-     * p = 0
-     *   = 1
-     * u = 0
-     *   = 1
-     * i = 0 Register offset/index
-     *   = 1 Immediate offset/index
-     * w = 0
-     *   = 1
-     * l = 0
-     *   = 1
-     * s = 0
-     *   = 1
-     * h = 0
-     *   = 1
-     */
-    struct Data {
-        bool p{};
-        bool u{};
-        bool i{};   // Immediate offset/index
-        bool w{};
-        bool l{};
-        bool s{};
-        bool h{};
-        uint8_t rn{};
-        uint8_t rd{};
-        uint8_t addrMode1{};
-        uint8_t addrMode2{};
-    };
 }
 
 namespace LSM {
@@ -595,191 +448,11 @@ namespace LSM {
     constexpr uint32_t L_MASK = 0b1 << 20;
 
     constexpr uint32_t REG_LIST_MASK = 0xFFFF;
-
-    /*
-     * p = 0 post-indexed addressing.
-     *   = 1 the use of offset addressing o rpre-indexed addressing (the w bit determines which)
-     * u = 0 transfer is made downwards base register
-     *   = 1 transfer is made upwards base register
-     * s = 1 LDMs loading from PC Loads CPSR from SPSR.
-     *       LDMs not loading PC & STM: Uses User mode registers instead of current mode if in privileged mode.
-     *       WARNING: LDM with S bit set is UNPREDICTABLE in User or System mode.
-     * w = 1 update after transfer
-     *       u = 0 increment base register
-     *       u = 1 decrement base register
-     * l = 0 store
-     *   = 1 load
-     */
-    struct Data {
-        bool i{};
-        bool p{};
-        bool u{};
-        bool s{};
-        bool w{};
-        bool l{};
-
-        uint8_t addrMode1{};
-        uint8_t addrMode2{};
-    };
 }
-
-struct Miscellaneous {
-    // TODO: Check if miscellaneous instruction has usable fields on ARMv4T
-};
-
-using InstructionData = std::variant<
-    DP::Data,
-    B::Data,
-    LS::Data,
-    MLS::Data,
-    LSM::Data,
-    Miscellaneous
->;
-
-struct DecodedInstruction {
-    uint32_t rawInstruction;
-    Instruction instruction;
-    Opcode::Cond cond;   // 31-28 - condition
-    IEnc::Class clazz;  // 27-24 - class
-    InstructionData data;
-    InstructionType type;   // Maybe is not needed
-};
-
-enum class ProcessorMode : uint8_t {
-    USER       = 0b10000,
-    FIQ        = 0b10001,
-    IRQ        = 0b10010,
-    SUPERVISOR = 0b10011,
-    ABORT      = 0b10111,
-    UNDEFINED  = 0b11011,
-    SYSTEM     = 0b11111,
-};
 
 enum class InstructionSet { ARM, THUMB };
-
-std::string exceptionDescription(Exception exception);
-
-// CPSR / SPSR Flags
-namespace PSR {
-    constexpr uint32_t N_SHIFT = 31;
-    constexpr uint32_t Z_SHIFT = 30;
-    constexpr uint32_t C_SHIFT = 29;
-    constexpr uint32_t V_SHIFT = 28;
-    constexpr uint32_t N = 0b1 << N_SHIFT;    // Negative, condition code, user-writable bit
-    constexpr uint32_t Z = 0b1 << Z_SHIFT;    // Zero,     condition code, user-writable bit
-    constexpr uint32_t C = 0b1 << C_SHIFT;    // Carry,    condition code, user-writable bit
-    constexpr uint32_t V = 0b1 << V_SHIFT;    // OVerflow, condition code, user-writable bit
-    constexpr uint32_t NZCV = N | Z | C | V;
-    constexpr uint32_t NZC = N | Z | C;
-    // 27 Q Prior to ARMv5 must be treated as reserved bit
-    // 26-25 RESERVED
-    // 24 J Prior to ARMv5TEJ must be treated as reserved bit
-    // 19-16 GE[3:0] Prior to ARMv6 must be treated as reserved bit
-    // 15-10 RESERVED
-    // 9 E Prior to ARMv6 must be treated as reserved bit
-    // 8 A Prior to ARMv6 must be treated as reserved bit
-    constexpr uint32_t I = 1u << 7;     // Disables IRQ interrupt, Privileged bit
-    constexpr uint32_t F = 1u << 6;     // Disables FIQ interrupt, Privileged bit
-    constexpr uint32_t T = 1u << 5;     // Select the current instruction set, Execution state bit
-    // 4-0 M[4:0]
-    constexpr uint32_t MODE_MASK = 0b11111;
-
-    constexpr uint32_t RESERVED_MASK = 0b11111111111111111111100000000;
-}
 
 namespace Bit {
     constexpr uint32_t WORD_MSB = 31;
     constexpr uint32_t WORD_MSB_MASK = 0b1 << WORD_MSB;     // Arm Word (32-bit) MSB bit
 }
-
-
-/* Thrirty-one General-purpose registers */
-struct GPR {
-    std::array<uint32_t, 16> r{};
-    std::array<uint32_t, 2>  svc{};
-    std::array<uint32_t, 2>  abt{};
-    std::array<uint32_t, 2>  und{};
-    std::array<uint32_t, 2>  irq{};
-    std::array<uint32_t, 7>  fiq{};
-
-    static constexpr uint8_t R0  = 0;
-    static constexpr uint8_t R1  = 1;
-    static constexpr uint8_t R2  = 2;
-    static constexpr uint8_t R3  = 3;
-    static constexpr uint8_t R4  = 4;
-    static constexpr uint8_t R5  = 5;
-    static constexpr uint8_t R6  = 6;
-    static constexpr uint8_t R7  = 7;
-    static constexpr uint8_t R8  = 8;
-    static constexpr uint8_t R9  = 9;
-    static constexpr uint8_t R10 = 10;
-    static constexpr uint8_t R11 = 11;
-    static constexpr uint8_t R12 = 12;
-    static constexpr uint8_t R13 = 13;
-    static constexpr uint8_t R14 = 14;
-    static constexpr uint8_t R15 = 15;
-
-    static constexpr uint8_t SP = R13;
-    static constexpr uint8_t LR = R14;
-    static constexpr uint8_t PC = R15;
-};
-
-/* Six status register */
-struct SR {
-    uint32_t cpsr{};  // Current Program Status Register
-    uint32_t spsr_svc{};  // Saved Program Status Register
-    uint32_t spsr_abt{};
-    uint32_t spsr_und{};
-    uint32_t spsr_irq{};
-    uint32_t spsr_fiq{};
-};
-
-// ARMv4T ISA Implementation
-class Arm7tdmi {
-public:
-    uint32_t instructionStep() const;
-    uint32_t r(uint8_t index) const;
-    void r(uint8_t index, uint32_t value);
-    uint32_t fetchPC() const;
-    uint32_t cpsr() const;
-    void cpsr(uint32_t value);
-    uint32_t spsr() const;
-    void spsr(uint32_t value);
-    void copySpsr2Cpsr();
-    void clearPcWritten();
-    bool pcWritten() const;
-
-    void mode(ProcessorMode mode);
-    ProcessorMode mode(ProcessorMode mode) const;
-
-    GPR& getRegisters();
-    SR& getStatusRegisters();
-
-private:
-    GPR registers{};
-    SR statusRegisters{};
-    Endianness endianness = Endianness::LITTLE;
-    ProcessorMode processorMode = ProcessorMode::USER;
-    InstructionSet instructionSet = InstructionSet::ARM;
-    bool _pcWritten = false;
-};
-
-void reset(Arm7tdmi& cpu);
-
-void undefinedInstruction(Arm7tdmi& cpu);
-
-void softwareInterrupt(Arm7tdmi& cpu);
-
-void prefetchAbort(Arm7tdmi& cpu);
-
-void dataAbort(Arm7tdmi cpu);
-
-void irq(Arm7tdmi& cpu);
-
-void fiq(Arm7tdmi& cpu);
-
-DecodedInstruction decodeInstruction(uint32_t rawInstruction);
-
-void executeProgram(Arm7tdmi& cpu, const std::vector<uint8_t> &program);
-
-std::string showRegisterState(Arm7tdmi& cpu);

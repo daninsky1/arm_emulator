@@ -3,7 +3,7 @@
 #include <optional>
 #include <format>
 
-#include "upp8m/arm/arm7tdmi.h"
+#include "upp8m/arm7tdmi.h"
 #include "upp8m/memory.h"
 
 
@@ -24,7 +24,7 @@ std::optional<fs::path> getTestProgramPath() {
         std::cerr << "Invalid home directory\n";
         return std::nullopt;
     }
-    fs::path programPath = homeDirectory.value() / "dev/nokia2280/test/test.elf";
+    fs::path programPath = homeDirectory.value() / "dev/arm_emulator/test/test.elf";
     return programPath;
 }
 

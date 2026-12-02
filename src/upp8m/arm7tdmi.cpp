@@ -6,7 +6,8 @@
 #include <iostream>
 
 #include "arm7tdmi.h"
-#include "instruction_util.h"
+
+#include "exception.h"
 
 void CRASH_THIS_FUCKER(std::string message) {
     std::cerr << message << std::endl;
@@ -63,44 +64,6 @@ uint8_t LS::Data::rm() const {
 
 bool LS::Data::isByRegOffIdx() const {
     return (addrMode & REG_OFF_IDX_MASK) == 0;
-}
-
-std::string exceptionDescription(Exception exception) {
-    switch (exception) {
-        case Exception::RESET: {
-            return std::string{"Reset."};
-            break;
-        }
-        case Exception::UNDEFINED_INSTRUCTION: {
-            return std::string{"Attempted execution of an Undefined instruction."};
-            break;
-        }
-        case Exception::SOFTWARE_INTERRUPT: {
-            return std::string{
-                    "Software interrupt (SWI) instructions, can be used to make a call to an operating system"};
-            break;
-        }
-        case Exception::PREFETCH_ABORT: {
-            return std::string{"Prefetch Abort, an instruction fetch memory abort"};
-            break;
-        }
-        case Exception::DATA_ABORT: {
-            return std::string{"Data Abort, a data access memory abort"};
-            break;
-        }
-        case Exception::IRQ: {
-            return std::string{"Normal interrupt"};
-            break;
-        }
-        case Exception::FIQ: {
-            return std::string{"Fast interrupt"};
-            break;
-        }
-        default: {
-            static_assert("Invalid exception");
-            return std::string{"Invalid exception."};
-        }
-    }
 }
 
 uint32_t Arm7tdmi::instructionStep() const {
@@ -180,6 +143,7 @@ uint32_t Arm7tdmi::spsr() const{
         CRASH_THIS_FUCKER(UNPREDICTABLE_MSG);
     }
 }
+
 void Arm7tdmi::spsr(uint32_t value) {
     switch (processorMode) {
     case ProcessorMode::SUPERVISOR:
@@ -237,6 +201,68 @@ GPR & Arm7tdmi::getRegisters() {
 
 SR& Arm7tdmi::getStatusRegisters() {
     return statusRegisters;
+}
+
+uint32_t Arm7tdmi::readWord(uint32_t address) const {
+    return bus.readWord(address);
+}
+
+void Arm7tdmi::writeWord(uint32_t address, uint32_t value) {
+    return bus.writeWord(address, value);
+}
+
+uint16_t Arm7tdmi::readHalfword(uint32_t address) const {
+    return bus.readHalfword(address);
+}
+
+void Arm7tdmi::writeHalfword(uint32_t address, uint16_t value) {
+    return bus.writeHalfword(address, value);
+}
+
+uint8_t Arm7tdmi::readByte(uint32_t address) const {
+    return bus.readByte(address);
+}
+
+void Arm7tdmi::writeByte(uint32_t address, uint8_t value) {
+    return bus.writeByte(address, value);
+}
+
+std::string exceptionDescription(Exception exception) {
+    switch (exception) {
+        case Exception::RESET: {
+            return std::string{"Reset."};
+            break;
+        }
+        case Exception::UNDEFINED_INSTRUCTION: {
+            return std::string{"Attempted execution of an Undefined instruction."};
+            break;
+        }
+        case Exception::SOFTWARE_INTERRUPT: {
+            return std::string{
+                    "Software interrupt (SWI) instructions, can be used to make a call to an operating system"};
+            break;
+        }
+        case Exception::PREFETCH_ABORT: {
+            return std::string{"Prefetch Abort, an instruction fetch memory abort"};
+            break;
+        }
+        case Exception::DATA_ABORT: {
+            return std::string{"Data Abort, a data access memory abort"};
+            break;
+        }
+        case Exception::IRQ: {
+            return std::string{"Normal interrupt"};
+            break;
+        }
+        case Exception::FIQ: {
+            return std::string{"Fast interrupt"};
+            break;
+        }
+        default: {
+            static_assert("Invalid exception");
+            return std::string{"Invalid exception."};
+        }
+    }
 }
 
 void reset(Arm7tdmi &cpu) {
@@ -1252,147 +1278,17 @@ void executeInstruction(Arm7tdmi &cpu, DecodedInstruction& instruction) {
         uint32_t rn = cpu.r(ls.rn);
         uint32_t dest{};
 
-        if (ls.rd == GPR::PC) {
-            cpu.copySpsr2Cpsr();
-        } else {
-            // const uint32_t nzc = (dest & PSR::N)
-            //     | ((dest == 0) << PSR::Z_SHIFT)
-            //     | (shftOperand.shftCarryOut << PSR::C_SHIFT);
-            // cpu.cpsr((cpu.cpsr() & ~PSR::NZC) | nzc);
-        }
-
         uint32_t address{};
         if (ls.i) {
             uint32_t rm = cpu.r(ls.rm());
             uint8_t shift = ls.shift();
             uint8_t shiftImm = ls.shiftImm();
             if (ls.isByRegOffIdx()) {
-                // Registeer
+                // Registeer offset/index
                 address = ls.u ? rn + rm : rn - rm;
             } else if (ls.isScaledReg()) {
-            //     // Scaled register;
-            //     if (ls.rd == GPR::PC || ls.rm() == GPR::PC || ls.rn == GPR::PC || ls.rs() == GPR::PC) {
-            //         CRASH_THIS_FUCKER(UNPREDICTABLE_MSG);
-            //     }
-            //     uint8_t rs = static_cast<uint8_t>(cpu.r(ls.rs()));      // Register shift
-            //     switch (shift) {
-            //     case DP::Shift::LSL: {
-            //         if (rs == 0) {
-            //             sftOp.operand = rm;
-            //             sftOp.shftCarryOut = (cpu.cpsr() & PSR::C) != 0;
-            //         } else if (rs < 32) {
-            //             sftOp.operand = rm << rs;
-            //             sftOp.shftCarryOut = (rm & (1 << (32 - rs))) != 0;
-            //         } else if (rs == 32) {
-            //             sftOp.operand = 0;
-            //             sftOp.shftCarryOut = (rm & 0b1) != 0;
-            //         } else if (rs > 32) {
-            //             sftOp.operand = 0;
-            //             sftOp.shftCarryOut = false;
-            //         }
-            //         break;
-            //     }
-            //     case DP::Shift::LSR: {
-            //         if (rs == 0) {
-            //             sftOp.operand = rm;
-            //             sftOp.shftCarryOut = (cpu.cpsr() & PSR::C) != 0;
-            //         } else if (rs < 32) {
-            //             sftOp.operand = rm >> rs;
-            //             sftOp.shftCarryOut = (rm & (1 << (rs - 1))) != 0;
-            //         } else if (rs == 32) {
-            //             sftOp.operand = 0;
-            //             sftOp.shftCarryOut = (rm & (0b1 << 31)) != 0;
-            //         } else if (rs > 32) {
-            //             sftOp.operand = 0;
-            //             sftOp.shftCarryOut = false;
-            //         }
-            //         break;
-            //     }
-            //     case DP::Shift::ASR: {
-            //         if (rs == 0) {
-            //             sftOp.operand = rm;
-            //             sftOp.shftCarryOut = (cpu.cpsr() & PSR::C) != 0;
-            //         } else if (rs < 32) {
-            //             sftOp.operand = static_cast<uint32_t>(
-            //                 static_cast<int32_t>(rm) >> rs
-            //             );
-            //             sftOp.shftCarryOut = (rm & (1 << (rs - 1))) != 0;
-            //         } else {
-            //             bool sign = (rm & Bit::WORD_MSB_MASK) != 0;
-            //             if (sign) {
-            //                 sftOp.operand = 0xFFFFFFFF;
-            //             } else {
-            //                 sftOp.operand = 0;
-            //             }
-            //             sftOp.shftCarryOut = sign;
-            //         }
-            //         break;
-            //     }
-            //     case DP::Shift::RTR: {
-            //         uint8_t rot = rs & 0b11111;
-            //         if (rs == 0) {
-            //             sftOp.operand = rm;
-            //             sftOp.shftCarryOut = (cpu.cpsr() & PSR::C) != 0;
-            //         } else if (rot == 0) {
-            //             sftOp.operand = rm;
-            //             sftOp.shftCarryOut = (rm & (0b1 << 31)) != 0;
-            //         } else if (rot > 0) {
-            //             sftOp.operand = std::rotr(rm, rot);
-            //             sftOp.shftCarryOut = (rm & (1 << (rot - 1))) != 0;
-            //         }
-            //         break;
-            //     }
-            //     default:
-            //         CRASH_THIS_FUCKER(UNPREDICTABLE_MSG);
-            //     }
-            } else {
-                // // Shift by immediate;
-                // switch (shift) {
-                // case DP::Shift::LSL: {
-                //     sftOp.operand = rm << shiftImm;
-                //     sftOp.shftCarryOut = (rm & (1 << (32 - shiftImm))) != 0;
-                //     break;
-                // }
-                // case DP::Shift::LSR: {
-                //     if (shiftImm == 0) {
-                //         sftOp.operand = 0;
-                //         sftOp.shftCarryOut = (rm & Bit::WORD_MSB_MASK) != 0;
-                //     } else {
-                //         sftOp.operand = rm >> shiftImm;
-                //         sftOp.shftCarryOut = (rm & (1 << (shiftImm - 1))) != 0;
-                //     }
-                //     break;
-                // }
-                // case DP::Shift::ASR: {
-                //     if (shiftImm == 0) {
-                //         bool sign = (rm & Bit::WORD_MSB_MASK) != 0;
-                //         sftOp.shftCarryOut = sign;
-                //         if (sign) {
-                //             sftOp.operand = 0xFFFFFFFF;
-                //         } else {
-                //             sftOp.operand = 0;
-                //         }
-                //     } else {
-                //         sftOp.operand = static_cast<uint32_t>(
-                //             static_cast<int32_t>(rm) >> shiftImm
-                //         );
-                //         sftOp.shftCarryOut = (rm & (1 << (shiftImm - 1))) != 0;
-                //     }
-                //     break;
-                // }
-                // case DP::Shift::RTR: {
-                //     if (shiftImm == 0) {
-                //         sftOp.operand = ((cpu.cpsr() & PSR::C) != 0 ? Bit::WORD_MSB_MASK : 0) | (rm >> 1);
-                //         sftOp.shftCarryOut = (rm & 1) != 0;
-                //     } else {
-                //         sftOp.operand = std::rotr(rm, shiftImm);
-                //         sftOp.shftCarryOut = (rm & (1 << (shiftImm - 1))) != 0;
-                //     }
-                //     break;
-                // }
-                // default:
-                //     CRASH_THIS_FUCKER(UNPREDICTABLE_MSG);
-                // }
+            //     // Scaled register offset/index;
+
             }
         }
 

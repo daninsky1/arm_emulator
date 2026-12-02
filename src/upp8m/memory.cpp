@@ -8,6 +8,46 @@
 #include <fstream>
 #include <iostream>
 
+uint32_t Bus::readWord(uint32_t address) const {
+    if (address >= MEMORY_SIZE) {
+        std::cerr << "Address out of bounds: " << address << "\n";
+        return 0;
+    }
+    return memory[static_cast<size_t>(address)];
+}
+
+void Bus::writeWord(uint32_t address, uint32_t value) {
+    if (address >= MEMORY_SIZE) {
+        std::cerr << "Address out of bounds: " << address << "\n";
+        return;
+    }
+    memory[static_cast<size_t>(address)] = value;
+}
+
+uint16_t Bus::readHalfword(uint32_t address) const {
+    return memory[static_cast<size_t>(address)];
+}
+
+void Bus::writeHalfword(uint32_t address, uint16_t value) {
+    if (address >= MEMORY_SIZE) {
+        std::cerr << "Address out of bounds: " << address << "\n";
+        return;
+    }
+    memory[static_cast<size_t>(address)] = value;
+}
+
+uint8_t Bus::readByte(uint32_t address) const {
+    return memory[static_cast<size_t>(address)];
+}
+
+void Bus::writeByte(uint32_t address, uint8_t value) {
+    if (address >= MEMORY_SIZE) {
+        std::cerr << "Address out of bounds: " << address << "\n";
+        return;
+    }
+    memory[static_cast<size_t>(address)] = value;
+}
+
 std::vector<uint8_t> loadElf(const std::filesystem::path& path) {
     std::ifstream file(path, std::ios::binary | std::ios::ate);
 
@@ -123,35 +163,35 @@ std::vector<uint8_t> readProgramSegment(const std::vector<uint8_t>& elf, std::ve
     return {};
 }
 
-uint8_t readByte(Memory &memory, uint32_t address) {
+uint8_t readByte(Bus &memory, uint32_t address) {
     std::cerr << "readByte not implemented.\n";
     std::abort();
     return 0;
 }
 
-uint16_t readHalfword(Memory &memory, uint32_t address) {
+uint16_t readHalfword(Bus &memory, uint32_t address) {
     std::cerr << "readHalfword not implemented.\n";
     std::abort();
     return 0;
 }
 
-uint32_t readWord(Memory &memory, uint32_t address) {
+uint32_t readWord(Bus &memory, uint32_t address) {
     std::cerr << "readWord not implemented.\n";
     std::abort();
     return 0;
 }
 
-void writeByte(Memory &memory, uint32_t address, uint8_t value) {
+void writeByte(Bus &memory, uint32_t address, uint8_t value) {
     std::cerr << "writeByte not implemented.\n";
     std::abort();
 }
 
-void writeHalfword(Memory &memory, uint32_t address, uint16_t value) {
+void writeHalfword(Bus &memory, uint32_t address, uint16_t value) {
     std::cerr << "writeHalfword not implemented.\n";
     std::abort();
 }
 
-void writeWord(Memory &memory, uint32_t address, uint32_t value) {
+void writeWord(Bus &memory, uint32_t address, uint32_t value) {
     std::cerr << "writeWord not implemented.\n";
     std::abort();
 }
